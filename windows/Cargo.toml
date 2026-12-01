@@ -1,0 +1,13 @@
+[package]
+name = "campus-connect"
+version = "2.0.0"
+edition = "2021"
+description = "Native pure-Rust Win32 UI and event-driven Wi-Fi auto-login daemon for CURAJ Campus Connect"
+build = "build.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

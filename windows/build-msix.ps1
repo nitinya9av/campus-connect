@@ -19,9 +19,13 @@ $packageDir = Join-Path $scriptDir "msix_package"
 if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
 New-Item -ItemType Directory -Path (Join-Path $packageDir "Assets") -Force | Out-Null
 
+$rustExe = Join-Path $scriptDir "target\release\campus-connect.exe"
 $exeSource = Join-Path $scriptDir "campus-connect.exe"
+if ((Test-Path $rustExe) -and (-not (Test-Path $exeSource) -or ((Get-Item $rustExe).LastWriteTime -gt (Get-Item $exeSource).LastWriteTime))) {
+    Copy-Item $rustExe $exeSource -Force
+}
 if (-not (Test-Path $exeSource)) {
-    throw "campus-connect.exe not found at $exeSource. Compile it first."
+    throw "campus-connect.exe not found at $exeSource. Compile it first (cargo build --release inside windows\)."
 }
 Copy-Item $exeSource (Join-Path $packageDir "campus-connect.exe")
 
@@ -64,7 +68,7 @@ $manifestContent = @"
   <Identity
     Name="CURAJ.CampusConnect"
     Publisher="CN=CampusConnect"
-    Version="1.0.0.0"
+    Version="2.0.0.0"
     ProcessorArchitecture="x64" />
 
   <Properties>

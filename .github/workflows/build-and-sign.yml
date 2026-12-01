@@ -24,9 +24,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Compile Native C# Client
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Pure-Rust Windows Client
         run: |
-          & "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /win32manifest:windows\app.manifest /win32icon:windows\app.ico /out:windows\campus-connect.exe windows\campus-connect.cs
+          cargo build --release --manifest-path windows/Cargo.toml
+          Copy-Item windows\target\release\campus-connect.exe windows\campus-connect.exe -Force
 
       - name: Build and Package MSIX
         run: |

@@ -17,8 +17,9 @@ Campus Connect eliminates the daily hassle of repeatedly typing mobile credentia
 | Platform | Format | Distribution | Description |
 | :--- | :--- | :--- | :--- |
 | **Android** | `.apk` / `.aab` | **[Google Play Store](https://play.google.com/store/apps/details?id=com.niitnydv.campusconnect)** | Official Android release. Silent 24/7 background reconnection service with zero sensitive permissions. |
+| **Windows (WinGet)** | `winget` | `winget install curaj-campus-connect` | Official Windows Package Manager package (`NitinYadav.CampusConnect`). Direct CLI install without browser quarantine flags. |
 | **Windows** | `.msix` | **[GitHub Releases](https://github.com/nitinya9av/campus-connect/releases/latest)** | Modern packaged Windows application. Native 1-click install, start menu integration, and clean sandbox. |
-| **Windows** | `.exe` | **[GitHub Releases](https://github.com/nitinya9av/campus-connect/releases/latest)** | Portable standalone client (~26 KB). Zero installation, zero admin rights, runs in user-space. |
+| **Windows** | `.exe` | **[GitHub Releases](https://github.com/nitinya9av/campus-connect/releases/latest)** | Portable pure-Rust standalone client (~300 KB). Zero installation, zero admin rights, runs in user-space or pre-login boot task. |
 | **macOS** | `Script / launchd` | **[1-Line Terminal Command](mac/)** | Native user-space background service via Apple's built-in `launchd`. Zero GUI overhead. |
 | **Web Portal** | Static Site | **[nitinyadav.xyz/campus-connect](https://nitinyadav.xyz/campus-connect/)** | Minimalist editorial portal with setup instructions, status diagnostics, and privacy documentation. |
 
@@ -29,7 +30,7 @@ Campus Connect eliminates the daily hassle of repeatedly typing mobile credentia
 - **⚡ Sub-Second Instant Authentication (<1s)**: Connects to campus Wi-Fi instantly across all platforms. Eliminates artificial delay loops and sequential timeout traps.
 - **🛡️ Zero Sensitive Permissions**: The Android app requests **no location, no camera, no microphone, no storage, and no contacts access**. 100% auditable client-side logic.
 - **🔄 Event-Driven Background Reconnection**:
-  - **Windows**: Hooks directly into native OS network events (`NetworkChange.NetworkAddressChanged`) for 0ms wakeup the exact moment Wi-Fi associates.
+  - **Windows**: Hooks directly into native Windows WLAN AutoConfig (`WlanRegisterNotification`) and IP Helper (`NotifyIpInterfaceChange`) events with WinHTTP (`NO_PROXY`) for instant wakeup and authentication.
   - **macOS**: Native user-space `launchd` LaunchAgent triggered instantly on network state changes.
   - **Android**: Lightweight native foreground service running with `IMPORTANCE_MIN` for seamless 24/7 background session maintenance without battery drain.
 - **🔐 Local-Only Security**: All credentials are encrypted and stored strictly on your local device (`EncryptedSharedPreferences` on Android, `%APPDATA%\CURAJ_Connect\config.json` on Windows, `~/.curaj-connect/config.json` on macOS). Zero external telemetry, tracking, or remote analytics.
@@ -78,7 +79,9 @@ curaj-wifi/
 ├── privacy/
 │   └── index.html                    <- Hosted Google Play-compliant privacy policy (/privacy)
 ├── windows/
-│   ├── campus-connect.cs             <- Native C# client with event-driven background watcher
+│   ├── src/                          <- Pure-Rust Win32 GUI, WinHTTP client & WLAN/IP daemon
+│   ├── Cargo.toml                    <- Zero-dependency Rust manifest
+│   ├── build.rs                      <- Embeds app.ico & app.manifest into binary
 │   ├── build-msix.ps1                <- Automated packaging & signing script for .msix
 │   ├── app.manifest                  <- Per-Monitor V2 High-DPI Windows application manifest
 │   └── README.md                     <- Windows developer & compilation instructions
@@ -122,31 +125,46 @@ curl -sSL https://raw.githubusercontent.com/nitinya9av/campus-connect/master/mac
 
 ## Windows App Usage & Compilation
 
+### Installing via WinGet (Recommended)
+```powershell
+winget install curaj-campus-connect
+```
+
 ### Running from Pre-Built Release
 Download from [GitHub Releases](https://github.com/nitinya9av/campus-connect/releases/latest):
 - **MSIX Package (`campus-connect.msix`)**: Double-click to install natively via Windows App Installer.
 - **Portable Binary (`campus-connect.exe`)**: Double-click to open the standalone GUI.
 
 ### Command-Line Interface (CLI)
-```powershell
-# Register auto-login and launch background watcher
-campus-connect.exe --register <mobile_number> <password>
+> **PowerShell tip:** Pipe CLI commands to `Out-String` so PowerShell waits for GUI-subsystem console output.
 
-# Unregister, delete saved credentials, and terminate background watcher
-campus-connect.exe --unregister
+```powershell
+# Check current online/portal/config status & latency
+campus-connect.exe --status | Out-String
 
 # Test immediate one-shot login
-campus-connect.exe --login
+campus-connect.exe --login | Out-String
 
-# Run background watchdog listener
-campus-connect.exe --watch
+# Print recent daemon connection timestamps
+campus-connect.exe --logs | Out-String
+
+# Register auto-login and launch background watcher
+campus-connect.exe --register <mobile_number> <password> | Out-String
+
+# (Recommended, Admin PowerShell) Connect at boot BEFORE Windows login
+campus-connect.exe --install-boot-task | Out-String
+
+# Unregister, delete saved credentials, and terminate background watcher
+campus-connect.exe --unregister | Out-String
 ```
 
 ### Compiling from Source
-Windows includes the Microsoft C# compiler (`csc.exe`) by default. No heavy IDE or Visual Studio installation is required:
+Built in pure Rust with zero external crates (`winget install Rustlang.Rustup`):
 
 ```powershell
-& "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /target:winexe /win32manifest:windows\app.manifest /out:windows\campus-connect.exe windows\campus-connect.cs
+cd windows
+cargo build --release
+Copy-Item target\release\campus-connect.exe campus-connect.exe -Force
 ```
 
 To package the MSIX container locally:
